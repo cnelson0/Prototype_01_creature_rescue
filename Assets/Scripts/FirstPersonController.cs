@@ -13,6 +13,8 @@ public class FirstPersonController : MonoBehaviour
 
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 5f;
+    [Tooltip("Speed is multiplied by this while carrying a creature (0.6 = 40% slower)")]
+    [SerializeField] private float carrySpeedMultiplier = 0.6f;
     [SerializeField] private float mouseSensitivity = 2f;
     [SerializeField] private float gravity = -20f;
 
@@ -82,7 +84,10 @@ public class FirstPersonController : MonoBehaviour
     {
         Vector2 input = SimpleInput.Move;
         Vector3 move = transform.right * input.x + transform.forward * input.y;
-        move = Vector3.ClampMagnitude(move, 1f) * moveSpeed;
+        // Carrying a creature slows you down. The speed returns to normal on delivery or
+        // death automatically, because CarriedCreature becomes null again.
+        float speed = CarriedCreature != null ? moveSpeed * carrySpeedMultiplier : moveSpeed;
+        move = Vector3.ClampMagnitude(move, 1f) * speed;
 
         if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -1f;
         verticalVelocity += gravity * Time.deltaTime;

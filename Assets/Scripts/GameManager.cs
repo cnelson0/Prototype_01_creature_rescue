@@ -4,31 +4,47 @@ using UnityEngine.SceneManagement;
 
 public enum GameState { Playing, Won, Lost }
 
-/// Game state, rescue count, score, lives, and win/lose logic.
+/// Game state, rescue count, score, lives, stages, and win/lose logic.
+/// Stage 1: rescue creaturesToWin creatures. Stage 2 then switches on and the player
+/// must rescue stage2CreaturesToWin more. The game is only won after Stage 2.
 
+[DefaultExecutionOrder(-100)]   // runs before other scripts so Instance is ready for them
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
 
     [Header("Rules (tune these for your design goal)")]
+    [Tooltip("Creatures to rescue in Stage 1")]
     [SerializeField] private int creaturesToWin = 5;
+    [Tooltip("Creatures to rescue in Stage 2 (this is what ends the game)")]
+    [SerializeField] private int stage2CreaturesToWin = 3;
     [SerializeField] private int startingLives = 3;
     [SerializeField] private int pointsPerRescue = 100;
 
+    [Header("Stages")]
+    [Tooltip("Parent object holding the Stage 2 walls, traps and stalker. Leave it inactive in the scene.")]
+    [SerializeField] private GameObject stage2Root;
+    [SerializeField] private GameObject[] removeInStage2;
+
     public GameState State { get; private set; } = GameState.Playing;
-    public int RescuedCount { get; private set; }
+    public int Stage { get; private set; } = 1;
+    public int RescuedCount { get; private set; }   // rescued in the current stage
     public int Score { get; private set; }
     public int Lives { get; private set; }
-    public int CreaturesToWin => creaturesToWin;
+    public int CreaturesToWin => Stage == 1 ? creaturesToWin : stage2CreaturesToWin;
     public string EndMessage { get; private set; } = "";
 
     public event Action<GameState> StateChanged;
+    public event Action<int> StageChanged;
 
     private void Awake()
     {
         Instance = this;
         Lives = startingLives;
         State = GameState.Playing;
+        Stage = 1;
+
+        if (stage2Root != null) stage2Root.SetActive(false);
     }
 
     private void Update()
@@ -44,10 +60,25 @@ public class GameManager : MonoBehaviour
 
         RescuedCount++;
         Score += pointsPerRescue;
-        Debug.Log($"Rescued {RescuedCount}/{creaturesToWin}  Score: {Score}");
+        Debug.Log($"Stage {Stage}: rescued {RescuedCount}/{CreaturesToWin}  Score: {Score}");
 
-        if (RescuedCount >= creaturesToWin)
-            SetState(GameState.Won, "You brought every creature to safety!");
+        if (RescuedCount < CreaturesToWin) return;
+
+        if (Stage == 1) StartStage2();
+        else SetState(GameState.Won, "You brought every creature to safety!");
+    }
+
+    private void StartStage2()
+    {
+        Stage = 2;
+        RescuedCount = 0;   // the HUD counts the new stage from 0
+        if (stage2Root != null) stage2Root.SetActive(true);
+
+        foreach (GameObject obj in removeInStage2)
+        if (obj != null) obj.SetActive(false);
+
+        Debug.Log("Stage 2 started");
+        StageChanged?.Invoke(Stage);
     }
 
     /// Called when the player dies.

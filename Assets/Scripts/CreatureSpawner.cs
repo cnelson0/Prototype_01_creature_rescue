@@ -8,6 +8,8 @@ public class CreatureSpawner : MonoBehaviour
     [SerializeField] private Creature creaturePrefab;
     [Tooltip("Empty objects placed in different areas of the level")]
     [SerializeField] private Transform[] creatureLocations;
+    [Tooltip("Extra spots that only become possible once Stage 2 has started")]
+    [SerializeField] private Transform[] stage2ExtraLocations;
     [SerializeField] private float delayBetweenCreatures = 2f;
     [SerializeField] private bool avoidSameLocationTwice = true;
 
@@ -60,18 +62,36 @@ public class CreatureSpawner : MonoBehaviour
         }
 
         int index = PickIndex();
-        Transform spot = creatureLocations[index];
+        Transform spot = GetLocation(index);
         Current = Instantiate(creaturePrefab, spot.position, spot.rotation);
         lastIndex = index;
     }
 
+    // Stage 1 uses creatureLocations. In Stage 2 the extra locations are added to the list.
+    private int LocationCount
+    {
+        get
+        {
+            int extra = GameManager.Instance.Stage >= 2 && stage2ExtraLocations != null
+                ? stage2ExtraLocations.Length : 0;
+            return creatureLocations.Length + extra;
+        }
+    }
+
+    private Transform GetLocation(int index)
+    {
+        if (index < creatureLocations.Length) return creatureLocations[index];
+        return stage2ExtraLocations[index - creatureLocations.Length];
+    }
+
     private int PickIndex()
     {
-        if (creatureLocations.Length == 1 || !avoidSameLocationTwice)
-            return Random.Range(0, creatureLocations.Length);
+        int count = LocationCount;
+        if (count == 1 || !avoidSameLocationTwice)
+            return Random.Range(0, count);
 
         int index;
-        do { index = Random.Range(0, creatureLocations.Length); }
+        do { index = Random.Range(0, count); }
         while (index == lastIndex);
         return index;
     }
