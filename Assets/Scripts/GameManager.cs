@@ -7,6 +7,9 @@ public enum GameState { Playing, Won, Lost }
 /// Game state, rescue count, score, lives, stages, and win/lose logic.
 /// Stage 1: rescue creaturesToWin creatures. Stage 2 then switches on and the player
 /// must rescue stage2CreaturesToWin more. The game is only won after Stage 2.
+///
+/// Prototype III: LifeLost event (the HUD flashes red), TotalRescued, and a bonus for every
+/// life left when the player wins, so the end screen can show a final score breakdown.
 
 [DefaultExecutionOrder(-100)]   // runs before other scripts so Instance is ready for them
 public class GameManager : MonoBehaviour
@@ -20,6 +23,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private int stage2CreaturesToWin = 3;
     [SerializeField] private int startingLives = 3;
     [SerializeField] private int pointsPerRescue = 100;
+    [Tooltip("Bonus points for each life left when the player wins")]
+    [SerializeField] private int pointsPerLifeLeft = 200;
 
     [Header("Stages")]
     [Tooltip("Parent object holding the Stage 2 walls, traps and stalker. Leave it inactive in the scene.")]
@@ -33,9 +38,12 @@ public class GameManager : MonoBehaviour
     public int Lives { get; private set; }
     public int CreaturesToWin => Stage == 1 ? creaturesToWin : stage2CreaturesToWin;
     public string EndMessage { get; private set; } = "";
+    public int TotalRescued { get; private set; }   // both stages together
+    public int LivesBonus { get; private set; }
 
     public event Action<GameState> StateChanged;
     public event Action<int> StageChanged;
+    public event Action<string> LifeLost;   // the reason, e.g. "IMPALED!"
 
     private void Awake()
     {
@@ -59,13 +67,19 @@ public class GameManager : MonoBehaviour
         if (State != GameState.Playing) return;
 
         RescuedCount++;
+        TotalRescued++;
         Score += pointsPerRescue;
         Debug.Log($"Stage {Stage}: rescued {RescuedCount}/{CreaturesToWin}  Score: {Score}");
 
         if (RescuedCount < CreaturesToWin) return;
 
         if (Stage == 1) StartStage2();
-        else SetState(GameState.Won, "You brought every creature to safety!");
+        else
+        {
+            LivesBonus = Lives * pointsPerLifeLeft;
+            Score += LivesBonus;
+            SetState(GameState.Won, "You brought every creature to safety!");
+        }
     }
 
     private void StartStage2()
@@ -88,6 +102,7 @@ public class GameManager : MonoBehaviour
 
         Lives--;
         Debug.Log($"Lost a life ({reason}). Lives left: {Lives}");
+        LifeLost?.Invoke(reason);
 
         if (Lives <= 0)
         {

@@ -20,6 +20,8 @@ public class FirstPersonController : MonoBehaviour
 
     [Header("Death")]
     [SerializeField] private float invulnerableSeconds = 1f;
+    [Tooltip("Optional: played when the player loses a life")]
+    [SerializeField] private AudioClip hurtSound;
 
     ///The creature currently being carried.
     public Creature CarriedCreature { get; private set; }
@@ -35,11 +37,14 @@ public class FirstPersonController : MonoBehaviour
     private float pitch;
     private float verticalVelocity;
     private float invulnerableUntil;
+    private AudioSource audioSource;
 
     private void Awake()
     {
         Instance = this;
         controller = GetComponent<CharacterController>();
+        audioSource = gameObject.AddComponent<AudioSource>();
+        audioSource.playOnAwake = false;
 
         Transform spawn = respawnPoint != null ? respawnPoint : transform;
         spawnPosition = spawn.position;
@@ -129,6 +134,7 @@ public class FirstPersonController : MonoBehaviour
         }
 
         GameManager.Instance.LoseLife(reason);
+        if (hurtSound != null) audioSource.PlayOneShot(hurtSound);
 
         if (GameManager.Instance.State == GameState.Playing)
             Respawn();

@@ -1,10 +1,19 @@
 using System;
 using UnityEngine;
 
+/// A trapped dog the player carries to the safe zone.
+///
+/// Prototype III: the dog is animated by its Animator (DogController), which has three states:
+///   Idle    - waiting to be found
+///   Carried - while the player holds it
+///   Rescued - after it reaches the safe zone (it is set down, wags its tail, then disappears)
 public class Creature : MonoBehaviour
 {
     /// Fired when this creature is delivered to the safe zone.
     public static event Action<Creature> Rescued;
+
+    [Tooltip("Seconds the dog stays at the safe zone playing its Rescued animation")]
+    [SerializeField] private float rescuedSeconds = 1.5f;
 
     public bool IsCarried { get; private set; }
 
@@ -12,12 +21,14 @@ public class Creature : MonoBehaviour
     private Vector3 homePosition;
     private Quaternion homeRotation;
     private bool delivered;
+    private Animator animator;
 
     private void Awake()
     {
         colliders = GetComponentsInChildren<Collider>();
         homePosition = transform.position;
         homeRotation = transform.rotation;
+        animator = GetComponentInChildren<Animator>();   // on the dog model inside the prefab
     }
 
     // --- Trigger: tells the player a creature is close enough to pick up ---
@@ -44,6 +55,7 @@ public class Creature : MonoBehaviour
         transform.localRotation = Quaternion.identity;
 
         player.SetCarried(this);
+        PlayAnimation("Carried");
     }
 
     /// Player died while carrying: put the creature back where it started.
@@ -53,6 +65,7 @@ public class Creature : MonoBehaviour
         transform.SetParent(null);
         transform.SetPositionAndRotation(homePosition, homeRotation);
         SetCollidersEnabled(true);
+        PlayAnimation("Idle");
     }
 
     /// Reached the safe zone: counts as rescued.
@@ -63,7 +76,21 @@ public class Creature : MonoBehaviour
 
         GameManager.Instance.RegisterRescue();
         Rescued?.Invoke(this);
-        Destroy(gameObject);
+
+        // Set the dog down on the floor (the ground is at y = 0), upright, and celebrate.
+        Vector3 position = transform.position;
+        transform.SetParent(null);
+        transform.position = new Vector3(position.x, 0f, position.z);
+        transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+        PlayAnimation("Rescued");
+
+        Destroy(gameObject, rescuedSeconds);   // removed after the animation has had time to play
+    }
+
+    /// Cross-fades to a state in DogController ("Idle", "Carried" or "Rescued").
+    private void PlayAnimation(string stateName)
+    {
+        if (animator != null) animator.CrossFade(stateName, 0.2f);
     }
 
     private void SetCollidersEnabled(bool enabled)

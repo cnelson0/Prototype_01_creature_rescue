@@ -4,6 +4,12 @@ using UnityEngine.AI;
 /// A creature that walks between waypoints (Patrol), runs after the player when it
 /// notices them (Chase), and costs the player a life when it catches them (Attack).
 /// Its model (Assets/Resources/Monster/MonsterPSX.fbx) is loaded when the game starts.
+///
+/// Prototype III:
+///  - Animations work now: MonsterPSX.fbx is imported with a Legacy rig (it was Humanoid,
+///    which a Legacy Animation component can't play).
+///  - IsChasingPlayer tells the HUD when to show the "IT SEES YOU" warning.
+///  - If it gets stuck on the way to a waypoint it skips to the next one.
 [RequireComponent(typeof(NavMeshAgent))]
 public class Stalker : MonoBehaviour
 {
@@ -12,6 +18,8 @@ public class Stalker : MonoBehaviour
     [Header("Patrol")]
     [SerializeField] private Transform[] waypoints;
     [SerializeField] private float patrolSpeed = 2.5f;
+    [Tooltip("If it hasn't moved for this many seconds while patrolling, it skips to the next waypoint")]
+    [SerializeField] private float stuckTime = 3f;
 
     [Header("Detection")]
     [Tooltip("How far it can see the player (needs a clear line of sight)")]
@@ -39,6 +47,9 @@ public class Stalker : MonoBehaviour
     [SerializeField] private AudioClip spotSound;
     [SerializeField] private AudioClip attackSound;
 
+    /// True while the stalker is chasing or attacking the player. The HUD reads this.
+    public static bool IsChasingPlayer { get; private set; }
+
     private NavMeshAgent agent;
     private AudioSource audioSource;
     private Animation anim;
@@ -48,6 +59,8 @@ public class Stalker : MonoBehaviour
     private Vector3 lastSeenPosition;
     private float lastSeenTime;
     private float attackEndTime;
+    private Vector3 stuckCheckPosition;
+    private float stuckCheckTime;
 
     private void Awake()
     {
@@ -60,6 +73,9 @@ public class Stalker : MonoBehaviour
     }
 
     private void Start() => StartPatrol();
+
+    // Runs when the stalker is switched off or the scene reloads, so the warning never sticks.
+    private void OnDisable() => IsChasingPlayer = false;
 
     private void Update()
     {
@@ -85,6 +101,7 @@ public class Stalker : MonoBehaviour
             case State.Patrol:
                 if (seesPlayer) StartChase();
                 else if (!agent.pathPending && agent.remainingDistance < 0.5f) NextWaypoint();
+                else CheckIfStuck();
                 break;
 
             case State.Chase:
@@ -104,7 +121,9 @@ public class Stalker : MonoBehaviour
     private void StartPatrol()
     {
         state = State.Patrol;
+        IsChasingPlayer = false;
         agent.speed = patrolSpeed;
+        ResetStuckCheck();
         PlayAnim("Walk");
         if (waypoints != null && waypoints.Length > 0)
             agent.SetDestination(waypoints[waypointIndex].position);
@@ -115,11 +134,33 @@ public class Stalker : MonoBehaviour
         if (waypoints == null || waypoints.Length == 0) return;
         waypointIndex = (waypointIndex + 1) % waypoints.Length;
         agent.SetDestination(waypoints[waypointIndex].position);
+        ResetStuckCheck();
+    }
+
+    /// Every few seconds: if it has barely moved, give up on this waypoint and go to the next.
+    private void CheckIfStuck()
+    {
+        if (Time.time - stuckCheckTime < stuckTime) return;
+
+        float moved = Vector3.Distance(transform.position, stuckCheckPosition);
+        if (moved < 0.3f)
+        {
+            Debug.Log($"Stalker: stuck near waypoint {waypointIndex}, skipping to the next one.");
+            NextWaypoint();
+        }
+        ResetStuckCheck();
+    }
+
+    private void ResetStuckCheck()
+    {
+        stuckCheckPosition = transform.position;
+        stuckCheckTime = Time.time;
     }
 
     private void StartChase()
     {
         state = State.Chase;
+        IsChasingPlayer = true;
         agent.speed = chaseSpeed;
         PlayAnim("Run");
         Play(spotSound);
