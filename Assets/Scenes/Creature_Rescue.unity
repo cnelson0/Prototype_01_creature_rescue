@@ -8255,8 +8255,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bb4d318a9676e4e46b67dc4b115ffd2a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
-  creaturesToWin: 1
-  stage2CreaturesToWin: 1
+  creaturesToWin: 3
+  stage2CreaturesToWin: 3
   startingLives: 3
   pointsPerRescue: 100
   pointsPerLifeLeft: 200
