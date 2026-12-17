@@ -2,8 +2,6 @@ using Unity.AI.Navigation;
 using UnityEngine;
 using UnityEngine.AI;
 
-/// Builds the NavMesh (the walkable area the Stalker uses) when the game starts,
-/// and builds it again when Stage 2 switches on its extra walls.
 public class RuntimeNavMesh : MonoBehaviour
 {
     private NavMeshSurface surface;

@@ -1,15 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-/// A creature that walks between waypoints (Patrol), runs after the player when it
-/// notices them (Chase), and costs the player a life when it catches them (Attack).
-/// Its model (Assets/Resources/Monster/MonsterPSX.fbx) is loaded when the game starts.
-///
-/// Prototype III:
-///  - Animations work now: MonsterPSX.fbx is imported with a Legacy rig (it was Humanoid,
-///    which a Legacy Animation component can't play).
-///  - IsChasingPlayer tells the HUD when to show the "IT SEES YOU" warning.
-///  - If it gets stuck on the way to a waypoint it skips to the next one.
+
 [RequireComponent(typeof(NavMeshAgent))]
 public class Stalker : MonoBehaviour
 {
@@ -47,8 +39,10 @@ public class Stalker : MonoBehaviour
     [SerializeField] private AudioClip spotSound;
     [SerializeField] private AudioClip attackSound;
 
-    /// True while the stalker is chasing or attacking the player. The HUD reads this.
-    public static bool IsChasingPlayer { get; private set; }
+    /// True while at least one stalker is chasing or attacking the player
+    public static bool IsChasingPlayer => chasingCount > 0;
+    private static int chasingCount;   // shared by every stalker
+    private bool isChasing;            // this stalker only
 
     private NavMeshAgent agent;
     private AudioSource audioSource;
@@ -74,14 +68,23 @@ public class Stalker : MonoBehaviour
 
     private void Start() => StartPatrol();
 
-    // Runs when the stalker is switched off or the scene reloads, so the warning never sticks.
-    private void OnDisable() => IsChasingPlayer = false;
+    // Runs when the stalker is switched off or the scene reloads
+    private void OnDisable() => SetChasing(false);
+
+    /// Keeps the shared count right
+    private void SetChasing(bool chasing)
+    {
+        if (chasing == isChasing) return;
+        isChasing = chasing;
+        chasingCount += chasing ? 1 : -1;
+    }
 
     private void Update()
     {
         if (!agent.isOnNavMesh) return;   // not placed on the walkable area yet
+        if (GameManager.Instance.IsPaused) return;   // frozen in place while the game is paused
 
-        // Freeze (and stand still) when the game is over.
+        // Freeze when the game is over.
         agent.isStopped = GameManager.Instance.State != GameState.Playing;
         if (agent.isStopped)
         {
@@ -121,7 +124,7 @@ public class Stalker : MonoBehaviour
     private void StartPatrol()
     {
         state = State.Patrol;
-        IsChasingPlayer = false;
+        SetChasing(false);
         agent.speed = patrolSpeed;
         ResetStuckCheck();
         PlayAnim("Walk");
@@ -137,7 +140,7 @@ public class Stalker : MonoBehaviour
         ResetStuckCheck();
     }
 
-    /// Every few seconds: if it has barely moved, give up on this waypoint and go to the next.
+    /// if it has barely moved, give up on this waypoint and go to the next.
     private void CheckIfStuck()
     {
         if (Time.time - stuckCheckTime < stuckTime) return;
@@ -160,7 +163,7 @@ public class Stalker : MonoBehaviour
     private void StartChase()
     {
         state = State.Chase;
-        IsChasingPlayer = true;
+        SetChasing(true);
         agent.speed = chaseSpeed;
         PlayAnim("Run");
         Play(spotSound);
@@ -196,7 +199,7 @@ public class Stalker : MonoBehaviour
         if (distance > sightRange) return false;
         if (Vector3.Angle(transform.forward, toPlayer) > viewAngle * 0.5f) return false;
 
-        // Line of sight: the first thing the ray hits must be the player, not a wall.
+        // Line of sight
         if (Physics.Raycast(eye, toPlayer.normalized, out RaycastHit hit, distance, ~0, QueryTriggerInteraction.Ignore))
             return hit.collider.CompareTag("Player");
         return false;
@@ -217,15 +220,13 @@ public class Stalker : MonoBehaviour
         model.transform.localPosition = new Vector3(0f, -agent.baseOffset, 0f);   // feet on the floor
         model.transform.localRotation = Quaternion.identity;
 
-        // The FBX also contains Blender's bone-shape helper meshes (WGT_...). Hide those
-        // and put the monster texture on everything else.
         foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
         {
             if (r.name.StartsWith("WGT_")) r.enabled = false;
             else if (skin != null) r.sharedMaterial = skin;
         }
 
-        // The model is imported with a Legacy rig, so its clips play through an Animation component.
+        // animation component
         anim = model.GetComponent<Animation>();
         if (anim == null) anim = model.AddComponent<Animation>();
         if (anim.GetClipCount() == 0)
@@ -235,7 +236,7 @@ public class Stalker : MonoBehaviour
         }
     }
 
-    /// Plays the clip whose name contains the key: "Walk", "Run", "Attack" or "Idle".
+    /// Walk, run, attack or idle.
     private void PlayAnim(string key, WrapMode mode = WrapMode.Loop)
     {
         if (anim == null || key == currentAnim) return;

@@ -4,14 +4,8 @@ using UnityEngine.SceneManagement;
 
 public enum GameState { Playing, Won, Lost }
 
-/// Game state, rescue count, score, lives, stages, and win/lose logic.
-/// Stage 1: rescue creaturesToWin creatures. Stage 2 then switches on and the player
-/// must rescue stage2CreaturesToWin more. The game is only won after Stage 2.
-///
-/// Prototype III: LifeLost event (the HUD flashes red), TotalRescued, and a bonus for every
-/// life left when the player wins, so the end screen can show a final score breakdown.
 
-[DefaultExecutionOrder(-100)]   // runs before other scripts so Instance is ready for them
+[DefaultExecutionOrder(-100)]   
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
@@ -25,6 +19,10 @@ public class GameManager : MonoBehaviour
     [SerializeField] private int pointsPerRescue = 100;
     [Tooltip("Bonus points for each life left when the player wins")]
     [SerializeField] private int pointsPerLifeLeft = 200;
+
+    [Header("Scenes")]
+    [Tooltip("Must match the menu scene's name and be in the Build Profiles scene list")]
+    [SerializeField] private string mainMenuSceneName = "MainMenu";
 
     [Header("Stages")]
     [Tooltip("Parent object holding the Stage 2 walls, traps and stalker. Leave it inactive in the scene.")]
@@ -40,14 +38,22 @@ public class GameManager : MonoBehaviour
     public string EndMessage { get; private set; } = "";
     public int TotalRescued { get; private set; }   // both stages together
     public int LivesBonus { get; private set; }
+    public float PlayTime { get; private set; }     // seconds spent playing (stops while paused)
+    public bool IsPaused { get; private set; }
+
+    ///not paused, not over
+    public bool IsPlaying => State == GameState.Playing && !IsPaused;
 
     public event Action<GameState> StateChanged;
     public event Action<int> StageChanged;
-    public event Action<string> LifeLost;   // the reason, e.g. "IMPALED!"
+    public event Action<string> LifeLost;   
 
     private void Awake()
     {
         Instance = this;
+        Time.timeScale = 1f;   // a fresh start is never paused
+        IsPaused = false;
+        PlayTime = 0f;
         Lives = startingLives;
         State = GameState.Playing;
         Stage = 1;
@@ -57,8 +63,21 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
+        if (IsPlaying) PlayTime += Time.deltaTime;
+
         if (State != GameState.Playing && SimpleInput.RestartPressed)
             Restart();
+    }
+
+    /// Pause or resume. freezes movement, physics, traps and the stalker.
+    public void SetPaused(bool paused)
+    {
+        IsPaused = paused;
+        Time.timeScale = paused ? 0f : 1f;
+
+        // Free the mouse so the menu buttons can be clicked; lock it again for playing.
+        Cursor.lockState = paused ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.visible = paused;
     }
 
     /// Called when a creature reaches the safe zone.
@@ -119,8 +138,26 @@ public class GameManager : MonoBehaviour
         StateChanged?.Invoke(State);
     }
 
+    /// Reloads the game scene
     public void Restart()
     {
+        Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    public void LoadMainMenu()
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(mainMenuSceneName);
+    }
+
+    /// Closes the game
+    public static void QuitGame()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 }

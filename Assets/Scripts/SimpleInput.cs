@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 #endif
 
-/// Controls: WASD / Arrows = move, Mouse = look, E = interact, R = restart.
+/// Controls
 public static class SimpleInput
 {
     public static Vector2 Move
@@ -44,6 +44,19 @@ public static class SimpleInput
             return Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
 #else
             return Input.GetKeyDown(KeyCode.E);
+#endif
+        }
+    }
+
+    public static bool PausePressed
+    {
+        get
+        {
+#if ENABLE_INPUT_SYSTEM
+            var k = Keyboard.current;
+            return k != null && (k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame);
+#else
+            return Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P);
 #endif
         }
     }

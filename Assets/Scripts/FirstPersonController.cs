@@ -66,12 +66,12 @@ public class FirstPersonController : MonoBehaviour
 
     private void Update()
     {
-        if (GameManager.Instance.State != GameState.Playing) return;
+        if (!GameManager.Instance.IsPlaying) return;   // paused or game over
 
         Look();
         Move();
 
-        // Main rescue interaction: press E near a creature to pick it up.
+        //press E near a creature to pick it up.
         if (SimpleInput.InteractPressed && CarriedCreature == null && CreatureInReach != null)
             CreatureInReach.PickUp(this);
     }
@@ -90,7 +90,7 @@ public class FirstPersonController : MonoBehaviour
         Vector2 input = SimpleInput.Move;
         Vector3 move = transform.right * input.x + transform.forward * input.y;
         // Carrying a creature slows you down. The speed returns to normal on delivery or
-        // death automatically, because CarriedCreature becomes null again.
+        // death 
         float speed = CarriedCreature != null ? moveSpeed * carrySpeedMultiplier : moveSpeed;
         move = Vector3.ClampMagnitude(move, 1f) * speed;
 
@@ -120,7 +120,6 @@ public class FirstPersonController : MonoBehaviour
 
     // ---------- Death and respawn ----------
 
-    ///Called by Hazard scripts.
     public void Die(string reason)
     {
         if (Time.time < invulnerableUntil) return;

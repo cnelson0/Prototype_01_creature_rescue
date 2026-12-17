@@ -1,12 +1,10 @@
 using System;
 using UnityEngine;
 
-/// A trapped dog the player carries to the safe zone.
-///
-/// Prototype III: the dog is animated by its Animator (DogController), which has three states:
+
 ///   Idle    - waiting to be found
 ///   Carried - while the player holds it
-///   Rescued - after it reaches the safe zone (it is set down, wags its tail, then disappears)
+///   Rescued - after it reaches the safe zone 
 public class Creature : MonoBehaviour
 {
     /// Fired when this creature is delivered to the safe zone.

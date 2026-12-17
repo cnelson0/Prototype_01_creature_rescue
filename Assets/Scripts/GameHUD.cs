@@ -2,10 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// Prototype III additions:
-///  - DamageFlash: a full-screen red Image that flashes and fades when a life is lost.
-///  - StalkerAlertText: "IT SEES YOU" while the stalker is chasing the player.
-///  - The end screen shows a final score breakdown.
+/// Play Again / Main Menu / Quit buttons.
 public class GameHUD : MonoBehaviour
 {
     [Header("Always visible (UI > Text - TextMeshPro)")]
@@ -14,16 +11,22 @@ public class GameHUD : MonoBehaviour
     [SerializeField] private TMP_Text livesText;
     [SerializeField] private TMP_Text promptText;
     [SerializeField] private TMP_Text stageText;
+    [SerializeField] private TMP_Text timerText;
 
     [Header("Stage transition message")]
     [SerializeField] private TMP_Text messageText;
     [SerializeField] private float messageSeconds = 5f;
     [SerializeField] private string stage2Message = "STAGE 2\nSomething is stalking the halls...";
+    [Tooltip("Shown for messageSeconds when the game starts. {0} is replaced by the number of dogs.")]
+    [SerializeField] private string objectiveMessage = "Rescue {0} trapped dogs\nand carry them to the safe zone";
 
     [Header("End screen (disable this panel in the scene)")]
     [SerializeField] private GameObject endPanel;
     [SerializeField] private TMP_Text endTitleText;
     [SerializeField] private TMP_Text endReasonText;
+    [SerializeField] private Button playAgainButton;
+    [SerializeField] private Button endMainMenuButton;
+    [SerializeField] private Button endQuitButton;
 
     [Header("Prototype III feedback")]
     [Tooltip("Full-screen red Image (HUD > DamageFlash). Its alpha starts at 0.")]
@@ -43,6 +46,18 @@ public class GameHUD : MonoBehaviour
         GameManager.Instance.StateChanged += OnStateChanged;
         GameManager.Instance.StageChanged += OnStageChanged;
         GameManager.Instance.LifeLost += OnLifeLost;
+
+        // End screen buttons
+        if (playAgainButton != null) playAgainButton.onClick.AddListener(GameManager.Instance.Restart);
+        if (endMainMenuButton != null) endMainMenuButton.onClick.AddListener(GameManager.Instance.LoadMainMenu);
+        if (endQuitButton != null) endQuitButton.onClick.AddListener(GameManager.QuitGame);
+
+        // Remind the player of the objective as the game starts.
+        if (messageText != null)
+        {
+            messageText.text = string.Format(objectiveMessage, GameManager.Instance.CreaturesToWin);
+            messageHideTime = Time.time + messageSeconds;
+        }
     }
 
     private void OnDestroy()
@@ -64,6 +79,7 @@ public class GameHUD : MonoBehaviour
         if (rescuedText != null) rescuedText.text = $"Rescued: {gm.RescuedCount} / {gm.CreaturesToWin}";
         if (scoreText != null)   scoreText.text   = $"Score: {gm.Score}";
         if (livesText != null)   livesText.text   = $"Lives: {gm.Lives}";
+        if (timerText != null)   timerText.text   = $"Time: {FormatTime(gm.PlayTime)}";
         if (stageText != null)   stageText.text   = $"Stage: {gm.Stage}";
 
         // Hide the transition message after a few seconds.
@@ -77,7 +93,7 @@ public class GameHUD : MonoBehaviour
             else                                         promptText.text = "Find the creature!";
         }
 
-        // Red flash: fades from flashMaxAlpha to 0 over flashSeconds after a life is lost.
+        // Red flash
         if (damageFlash != null)
         {
             float timeLeft = Mathf.Max(0f, flashEndTime - Time.time);
@@ -86,7 +102,7 @@ public class GameHUD : MonoBehaviour
             damageFlash.color = c;
         }
 
-        // Stalker warning: only while it is chasing and the game is still going.
+        // Stalker warning
         if (stalkerAlertText != null)
             stalkerAlertText.text = Stalker.IsChasingPlayer && gm.State == GameState.Playing ? "IT SEES YOU" : "";
     }
@@ -95,7 +111,7 @@ public class GameHUD : MonoBehaviour
     {
         flashEndTime = Time.time + flashSeconds;
 
-        // Tell the player what happened (the end screen covers the last life).
+        // Tell the player what happened
         if (messageText != null && GameManager.Instance.Lives > 0)
         {
             messageText.text = $"{reason}\nLives left: {GameManager.Instance.Lives}";
@@ -115,6 +131,7 @@ public class GameHUD : MonoBehaviour
     {
         if (state == GameState.Playing || endPanel == null) return;
 
+        if (messageText != null) messageText.text = "";   // keep the end screen clear
         endPanel.SetActive(true);
         if (endTitleText != null)
             endTitleText.text = state == GameState.Won ? "YOU WIN!" : "GAME OVER";
@@ -123,11 +140,16 @@ public class GameHUD : MonoBehaviour
             var gm = GameManager.Instance;
             string bonus = gm.LivesBonus > 0 ? $"Lives bonus: +{gm.LivesBonus}\n" : "";
             endReasonText.text = $"{gm.EndMessage}\n" +
-                                 $"Creatures rescued: {gm.TotalRescued}   Stage reached: {gm.Stage}\n" +
+                                 $"Creatures rescued: {gm.TotalRescued}   Stage reached: {gm.Stage}   Time: {FormatTime(gm.PlayTime)}\n" +
                                  bonus +
-                                 $"Final score: {gm.Score}\n" +
-                                 "Press R to play again";
+                                 $"<b>Final score: {gm.Score}</b>";
         }
+    }
+
+    private static string FormatTime(float seconds)
+    {
+        int s = Mathf.FloorToInt(seconds);
+        return $"{s / 60}:{s % 60:00}";
     }
 
     public void OnRestartButton() => GameManager.Instance.Restart();

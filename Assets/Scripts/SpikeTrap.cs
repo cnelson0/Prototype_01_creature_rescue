@@ -1,8 +1,5 @@
 using UnityEngine;
 
-/// Replaces MovingHazard. The spikes run a repeating cycle:
-/// Hidden -> Warning (shake) -> Raised (instant strike) -> Retracting -> Hidden.
-/// Hazard.cs still takes the life; it only does so while IsDangerous is true.
 public class SpikeTrap : MonoBehaviour
 {
     private enum Phase { Hidden, Warning, Raised, Retracting }
@@ -25,7 +22,7 @@ public class SpikeTrap : MonoBehaviour
     [SerializeField] private AudioClip warningSound;
     [SerializeField] private AudioClip strikeSound;
 
-    /// True only while the spikes are fully up. Hazard.cs checks this.
+    /// True only while the spikes are up
     public bool IsDangerous => phase == Phase.Raised;
 
     private AudioSource audioSource;
@@ -37,7 +34,7 @@ public class SpikeTrap : MonoBehaviour
     {
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false;
-        audioSource.spatialBlend = 1f;   // 3D sound: louder when the player is close
+        audioSource.spatialBlend = 1f;   // 3D sound
     }
 
     private void Start()
@@ -60,7 +57,7 @@ public class SpikeTrap : MonoBehaviour
 
             case Phase.Warning:
                 transform.position = hiddenPosition + Random.insideUnitSphere * shakeAmount;
-                if (timer <= 0f) SetPhase(Phase.Raised, raisedTime);   // strike: snaps up in one frame
+                if (timer <= 0f) SetPhase(Phase.Raised, raisedTime);   // strike
                 break;
 
             case Phase.Raised:

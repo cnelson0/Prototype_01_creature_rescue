@@ -67,7 +67,6 @@ public class CreatureSpawner : MonoBehaviour
         lastIndex = index;
     }
 
-    // Stage 1 uses creatureLocations. In Stage 2 the extra locations are added to the list.
     private int LocationCount
     {
         get

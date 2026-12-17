@@ -4,7 +4,6 @@ public class Hazard : MonoBehaviour
 {
     [SerializeField] private string deathReason = "Touched a hazard";
 
-    // Optional: if this hazard is a SpikeTrap, it only hurts while the spikes are up.
     private SpikeTrap trap;
 
     private void Awake() => trap = GetComponent<SpikeTrap>();
